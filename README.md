@@ -2,6 +2,10 @@
 
 Diablo-style loot for Minecraft Forge 1.20.1.
 
+- Mod id `tarnishedrelics`, version `0.7.1`
+- Needs Minecraft 1.20.1 and Forge 47+; nothing else (optional integrations are listed below)
+- Jar: `TarnishedRelics-1.20.1-<version>.jar`
+
 Loot chests sometimes hold an **unidentified relic**: a darkened silhouette of a weapon, piece of armor or tool, named
 only by its kind ("Unidentified Sword"). You can't use it until a **villager of the right profession** identifies it. Then it turns
 into the real item, with a tier, random affixes and a name like **"Champion's Iron Sword of Smiting"**, or for a
