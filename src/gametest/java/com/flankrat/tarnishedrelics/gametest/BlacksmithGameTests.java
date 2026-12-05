@@ -90,6 +90,48 @@ public class BlacksmithGameTests {
         }
     }
 
+    // Dec 2026 report: an armorer identified a chestplate while the player carried other relics, then the chestplate
+    // was gone. Identify one with relics in the inventory and check the real item is still in hand 20 ticks later.
+    @GameTest(template = "gametest/empty")
+    public static void armorerIdentifiesChestplateAndItStays(GameTestHelper helper) {
+        Villager v = smith(helper, VillagerProfession.ARMORER, 2, 1);
+        ServerPlayer p = holding(helper, relic("magic", "chestplate"), 20);
+        p.getInventory().add(relic("magic", "sword"));
+        p.getInventory().add(relic("magic", "helmet"));
+        try {
+            use(p, v);
+            use(p, v);
+            ItemStack real = p.getMainHandItem();
+            helper.assertFalse(real.isEmpty() || real.is(TRItems.UNIDENTIFIED.get()), "the armorer didn't identify the chestplate: " + real);
+            int relicsLeft = (int) p.getInventory().items.stream().filter(s -> s.is(TRItems.UNIDENTIFIED.get())).count();
+            helper.assertTrue(relicsLeft == 2, "the other relics changed: " + relicsLeft + " left");
+            ItemStack copy = real.copy();
+            helper.runAfterDelay(20, () -> {
+                try {
+                    helper.assertTrue(ItemStack.matches(p.getMainHandItem(), copy), "the identified chestplate left the hand: " + p.getMainHandItem());
+                    helper.succeed();
+                } finally {
+                    TestUtil.remove(p);
+                }
+            });
+        } catch (RuntimeException e) {
+            TestUtil.remove(p);
+            throw e;
+        }
+    }
+
+    // The relic's tooltip names the villager who identifies it (Armorer for a chestplate), not just "a blacksmith".
+    @GameTest(template = "gametest/empty")
+    public static void tooltipNamesTheSmith(GameTestHelper helper) {
+        ItemStack chestplate = relic("magic", "chestplate");
+        List<net.minecraft.network.chat.Component> lines = new java.util.ArrayList<>();
+        chestplate.getItem().appendHoverText(chestplate, helper.getLevel(), lines, net.minecraft.world.item.TooltipFlag.Default.NORMAL);
+        String all = lines.toString();
+        helper.assertTrue(all.contains("entity.minecraft.villager.armorer"), "the tooltip doesn't name the armorer: " + all);
+        helper.assertFalse(all.contains("tarnishedrelics.tooltip.unidentified'"), "still the generic blacksmith line: " + all);
+        helper.succeed();
+    }
+
     @GameTest(template = "gametest/empty")
     public static void tooLowLevelRefuses(GameTestHelper helper) {
         Villager v = smith(helper, VillagerProfession.WEAPONSMITH, 2, 1);   // legendary needs level 5

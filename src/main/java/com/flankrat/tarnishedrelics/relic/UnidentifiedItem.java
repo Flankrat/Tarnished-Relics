@@ -44,7 +44,12 @@ public class UnidentifiedItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tarnishedrelics.tooltip.unidentified").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        // name who identifies it ("Take it to the Armorer..."), or the generic line when its category names nobody
+        var smiths = com.flankrat.tarnishedrelics.smith.Blacksmith.smithsFor(stack.getTag());
+        Component line = smiths.isEmpty()
+                ? Component.translatable("tarnishedrelics.tooltip.unidentified")
+                : Component.translatable("tarnishedrelics.tooltip.unidentified_smith", com.flankrat.tarnishedrelics.smith.Blacksmith.names(smiths));
+        tooltip.add(line.copy().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
 
     /**

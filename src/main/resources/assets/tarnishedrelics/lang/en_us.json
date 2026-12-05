@@ -1,6 +1,7 @@
 {
   "item.tarnishedrelics.unidentified": "Unidentified Relic",
   "tarnishedrelics.tooltip.unidentified": "Take it to a blacksmith to identify it.",
+  "tarnishedrelics.tooltip.unidentified_smith": "Take it to the %s to identify it.",
   "tarnishedrelics.tooltip.hold_shift": "Hold Shift to see the rolls",
   "tarnishedrelics.tooltip.roll": " (%s to %s, %s roll)",
   "tarnishedrelics.tooltip.set": "Set: %s (%s/%s)",
@@ -27,7 +28,7 @@
   "tarnishedrelics.name.unique": "of %s",
   "tarnishedrelics.smith.says": "<%s> %s",
   "tarnishedrelics.smith.not_smith": "I'm no blacksmith. Find someone who works metal.",
-  "tarnishedrelics.smith.wrong_smith": "That's not my trade. Take it to a %s.",
+  "tarnishedrelics.smith.wrong_smith": "That's not my trade. Take it to the %s.",
   "tarnishedrelics.smith.or": " or ",
   "tarnishedrelics.smith.too_hard": "This is beyond my skill. Seek a %s smith or better.",
   "tarnishedrelics.smith.price": "I can identify this for %s emeralds. Hand it to me again to pay.",
