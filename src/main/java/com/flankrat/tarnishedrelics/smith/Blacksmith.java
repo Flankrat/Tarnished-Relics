@@ -138,15 +138,16 @@ public final class Blacksmith {
         say(player, villager, Component.translatable("tarnishedrelics.smith.done", real.getHoverName()));
     }
 
-    // the professions the relic's category names (empty: none named, or the category isn't in the datapack any more)
-    private static List<VillagerProfession> smithsFor(@Nullable CompoundTag tag) {
+    // the professions the relic's category names (empty: none named, or the category isn't in the datapack any more);
+    // also used by the relic's tooltip on the client (categories and profession tags are synced)
+    public static List<VillagerProfession> smithsFor(@Nullable CompoundTag tag) {
         ResourceLocation id = tag == null ? null : ResourceLocation.tryParse(tag.getString("Category"));
         Category category = id == null ? null : TRData.get().categories().get(id);
         return category == null ? List.of() : category.smithProfessions();
     }
 
     // "Toolsmith or Weaponsmith", in the game's own names for the professions
-    private static Component names(List<VillagerProfession> professions) {
+    public static Component names(List<VillagerProfession> professions) {
         MutableComponent out = Component.empty();
         for (int i = 0; i < professions.size(); i++) {
             if (i > 0) out.append(Component.translatable("tarnishedrelics.smith.or"));
