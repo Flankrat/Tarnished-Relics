@@ -2,7 +2,7 @@
 
 Diablo-style loot for Minecraft Forge 1.20.1.
 
-- Mod id `tarnishedrelics`, version `0.7.1`
+- Mod id `tarnishedrelics`, version `0.7.3`
 - Needs Minecraft 1.20.1 and Forge 47+; nothing else (optional integrations are listed below)
 - Jar: `TarnishedRelics-1.20.1-<version>.jar`
 
@@ -465,6 +465,10 @@ like `minecraft:iron_sword`); a category id that names no category (a legendary'
   rolled, before it is hidden in the relic: add your own loot rolls (sockets...) there. `getRarity()` is its tier,
   `getSource()` where it came from (`CHEST`, `ENTITY`, `FISHING`, `ARCHAEOLOGY`, `GIFT`, `BARTER`, `OTHER_LOOT`,
   `COMMAND`) and `getLootContext()` the loot roll (null for commands), so a mod can use its own odds.
+- `com.flankrat.tarnishedrelics.api.RelicIdentifiedEvent` (Forge event bus, 0.7.3+) fires once after a smith identifies
+  a relic and the player has paid (not for `/tarnishedrelics identify`): `getPlayer()`, `getSmith()`, `getStack()` (the
+  real item, now in the player's hand), `getSmithLevel()` (the villager level it needed, 1 to 5, higher for rarer
+  relics) and `getCost()` (emeralds paid, 0 in creative). A skill or levelling mod can reward the player there.
 - Put a JSON text component in the item's `TarnishedRelicsNamePrefix` NBT string to add a word to the name (after
   the quality word).
 - An identified relic's data is in the `TarnishedRelics` NBT compound (rarity, category, slot, color, name parts,
@@ -480,7 +484,7 @@ tests use the mod's real built-in datapack files.
   the editor's file checks.
 - `./gradlew runGameTestServer`: in-world GameTests (`src/gametest`) on a test server with only this mod: identifying
   at a blacksmith, every effect type and condition, passive effects, relic rolls, the built-in legendaries,
-  RelicGeneratedEvent from every kind of loot table, and editor saves. It ends with "All N required tests passed"
+  RelicGeneratedEvent from every kind of loot table, RelicIdentifiedEvent, and editor saves. It ends with "All N required tests passed"
   (check the log, not only the exit code).
 - The optional integrations: put the mods' jars in `libs/` as `<name>-1.jar` (`quality-1.jar`,
   `tooltipoverhaul-1.jar`...) and add `-PoptionalMods` (Tooltip Overhaul needs `-Pforge_version=47.3.0`).
