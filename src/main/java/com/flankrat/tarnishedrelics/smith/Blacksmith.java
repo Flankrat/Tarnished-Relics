@@ -3,6 +3,7 @@ package com.flankrat.tarnishedrelics.smith;
 import com.flankrat.tarnishedrelics.TRConfig;
 import com.flankrat.tarnishedrelics.TRItems;
 import com.flankrat.tarnishedrelics.TarnishedRelics;
+import com.flankrat.tarnishedrelics.api.RelicIdentifiedEvent;
 import com.flankrat.tarnishedrelics.data.Category;
 import com.flankrat.tarnishedrelics.data.TRData;
 import com.flankrat.tarnishedrelics.name.QualityCompat;
@@ -25,6 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AnvilUpdateEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -136,6 +138,9 @@ public final class Blacksmith {
         villager.playSound(SoundEvents.VILLAGER_YES, 1, villager.getVoicePitch());
         player.level().playSound(null, villager.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.NEUTRAL, 0.6F, 1.2F);
         say(player, villager, Component.translatable("tarnishedrelics.smith.done", real.getHoverName()));
+        // let other mods react (e.g. give the player skill XP for it)
+        MinecraftForge.EVENT_BUS.post(new RelicIdentifiedEvent(player, villager, real, needed,
+                player.getAbilities().instabuild ? 0 : cost));
     }
 
     // the professions the relic's category names (empty: none named, or the category isn't in the datapack any more);
