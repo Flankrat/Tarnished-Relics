@@ -36,6 +36,8 @@ their normal maximum and effects no ordinary relic gets.
    some of the time (a chance, at night, below 30% health...) says "(sometimes)". Hold **Shift** to see each rolled
    number's range and how good the roll is ("+3.4 Attack Damage (+2 to +5, 47% roll)"). The range reads from the
    worst value to the best and 100% is always the best, so for damage taken it's "(-8% to -15%, 100% roll)".
+   The same effect from several affixes is one line with the total, and so are its range and roll. At 100% chance to
+   resist wear or more, the line says "Unbreakable".
 
 ## Tiers
 

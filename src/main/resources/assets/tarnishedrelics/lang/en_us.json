@@ -51,6 +51,7 @@
   "tarnishedrelics.effect.crit_damage": "%s critical hit damage",
   "tarnishedrelics.effect.break_speed": "%s mining speed",
   "tarnishedrelics.effect.durability": "%s chance to resist wear",
+  "tarnishedrelics.effect.durability.unbreakable": "Unbreakable",
   "tarnishedrelics.effect.xp_bonus": "%s experience from kills",
   "tarnishedrelics.effect.looting": "%s Looting",
   "tarnishedrelics.effect.conditional": " (sometimes)",

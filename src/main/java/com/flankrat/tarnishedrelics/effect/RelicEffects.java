@@ -5,6 +5,7 @@ import com.flankrat.tarnishedrelics.data.Conditions;
 import com.flankrat.tarnishedrelics.data.Effect;
 import com.flankrat.tarnishedrelics.data.IdOrTag;
 import com.flankrat.tarnishedrelics.mixin.AbstractArrowAccessor;
+import com.flankrat.tarnishedrelics.relic.EffectTotal;
 import com.flankrat.tarnishedrelics.relic.RelicTag;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -47,7 +48,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -169,19 +172,17 @@ public final class RelicEffects {
         if (relic == null) return;
         EquipmentSlot own = RelicTag.slot(relic);
         ResourceLocation rarity = RelicTag.rarity(relic);
-        for (RelicTag.Rolled rolled : RelicTag.affixes(relic)) {
-            List<Effect> effects = rolled.affix().effects();
-            for (int i = 0; i < effects.size(); i++) {
-                Effect e = effects.get(i);
-                if (e.type != Effect.Type.ATTRIBUTE) continue;
-                if ((e.slot != null ? e.slot : own) != event.getSlotType()) continue;
-                Attribute attribute = ForgeRegistries.ATTRIBUTES.getValue(e.attribute);
-                if (attribute == null) continue;   // attribute from a mod that isn't installed
-                // Same UUID every time for the same affix/effect/slot, so modifiers replace instead of stacking up
-                UUID uuid = UUID.nameUUIDFromBytes(("tarnishedrelics:" + rolled.affix().id() + ":" + i + ":" + event.getSlotType().getName())
-                        .getBytes(StandardCharsets.UTF_8));
-                event.addModifier(attribute, new AttributeModifier(uuid, "Tarnished Relics", e.value.get(rarity, rolled.roll()), e.operation));
-            }
+        // the same stat from several affixes is one modifier with their total: one stat line instead of a line each
+        for (EffectTotal total : EffectTotal.of(RelicTag.affixes(relic), rarity, own)) {
+            Effect e = total.effect();
+            if (e.type != Effect.Type.ATTRIBUTE) continue;
+            if ((e.slot != null ? e.slot : own) != event.getSlotType()) continue;
+            Attribute attribute = ForgeRegistries.ATTRIBUTES.getValue(e.attribute);
+            if (attribute == null) continue;   // attribute from a mod that isn't installed
+            // Same UUID every time for the same affix/effect/slot, so modifiers replace instead of stacking up
+            UUID uuid = UUID.nameUUIDFromBytes(("tarnishedrelics:" + total.key() + ":" + event.getSlotType().getName())
+                    .getBytes(StandardCharsets.UTF_8));
+            event.addModifier(attribute, new AttributeModifier(uuid, "Tarnished Relics", total.value(), e.operation));
         }
     }
 
@@ -249,10 +250,14 @@ public final class RelicEffects {
     // the victim's gear when they're hit: thorns (a share of the damage, after damage_vs/damage_taken), on-hurt
     // effects and "hurt" functions
     private static void onHurtBy(Gear gear, LivingEntity victim, LivingEntity attacker, float amount, RandomSource random) {
+        // Added up per item, then one hit: a hit per effect landed in the hurt cooldown of the one before, so only the
+        // biggest counted (30% and 20% on one helmet did 30%). Different items still hit on their own.
+        Map<ItemStack, Double> thorns = new IdentityHashMap<>();
         for (Active a : gear.of(Effect.Type.THORNS)) {
-            if (a.effect.conditions.test(victim, attacker, random) && a.value > 0) {
-                attacker.hurt(victim.damageSources().thorns(victim), (float) (amount * a.value));
-            }
+            if (a.effect.conditions.test(victim, attacker, random)) thorns.merge(a.stack, a.value, Double::sum);
+        }
+        for (double share : thorns.values()) {
+            if (share > 0) attacker.hurt(victim.damageSources().thorns(victim), (float) (amount * share));
         }
         for (Active a : gear.of(Effect.Type.ON_HURT_EFFECT)) {
             if (a.effect.conditions.test(victim, attacker, random)) applyEffect(a.effect, a.effect.onSelf ? victim : attacker);
