@@ -90,7 +90,9 @@ public class CompatGameTests {
             for (ItemStack relic : Roller.generateAll(random, legendary, null, null, RelicGeneratedEvent.Source.COMMAND, null)) {
                 ItemStack real = UnidentifiedItem.hidden(relic);
                 var tag = com.flankrat.tarnishedrelics.relic.RelicTag.get(real);
-                if (tag == null || !tag.contains("LegendaryName")) continue;
+                // only generated ones: a hand-made legendary has the enchantments its file says (Gravewarden's Aegis is a
+                // shield with Thorns on purpose)
+                if (tag == null || !tag.contains("LegendaryName") || tag.contains("Legendary")) continue;
                 made++;
                 ItemStack fresh = new ItemStack(real.getItem());
                 // some mods put their own enchantments on every new stack of their items (BetterNether's ruby tools):
@@ -109,6 +111,33 @@ public class CompatGameTests {
         helper.assertTrue(made > 100, "only " + made + " legendaries made");
         helper.assertTrue(hidden.isEmpty(), "enchantments hidden from loot on legendaries: " + hidden);
         helper.assertTrue(unfit.isEmpty(), "enchantments the item can't take on legendaries: " + unfit);
+        helper.succeed();
+    }
+
+    // JLME's Curse of Possession destroys an item when anyone but its first holder picks it up. JLME marks it as a curse,
+    // so it's never a signature enchantment; a JLME version that stops doing that would make relics vanish.
+    @GameTest(template = "gametest/empty", batch = BATCH, timeoutTicks = 400)
+    public static void jlmeNoCurseOfPossessionOnRelics(GameTestHelper helper) {
+        Enchantment possession = ForgeRegistries.ENCHANTMENTS.getValue(new ResourceLocation("jlme", "curse_of_possession"));
+        if (!has("jlme") || possession == null) {
+            helper.succeed();
+            return;
+        }
+        Rarity legendary = TRData.get().rarities().values().stream().filter(Rarity::legendary).findFirst().orElse(null);
+        helper.assertTrue(legendary != null, "no legendary rarity");
+        RandomSource random = RandomSource.create(7);
+        int made = 0, cursed = 0;
+        for (int i = 0; i < 400; i++) {
+            for (ItemStack relic : Roller.generateAll(random, legendary, null, null, RelicGeneratedEvent.Source.COMMAND, null)) {
+                ItemStack real = UnidentifiedItem.hidden(relic);
+                if (real.isEmpty()) continue;
+                made++;
+                if (EnchantmentHelper.getItemEnchantmentLevel(possession, real) > 0) cursed++;
+            }
+        }
+        TarnishedRelics.LOGGER.info("[Tarnished Relics test] Curse of Possession on {} of {} relics, isCurse {}", cursed, made, possession.isCurse());
+        helper.assertTrue(made > 100, "only " + made + " relics made");
+        helper.assertTrue(cursed == 0, "Curse of Possession rolled on " + cursed + " of " + made + " relics");
         helper.succeed();
     }
 

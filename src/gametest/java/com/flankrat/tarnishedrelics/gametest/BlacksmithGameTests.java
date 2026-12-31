@@ -106,6 +106,8 @@ public class BlacksmithGameTests {
             int relicsLeft = (int) p.getInventory().items.stream().filter(s -> s.is(TRItems.UNIDENTIFIED.get())).count();
             helper.assertTrue(relicsLeft == 2, "the other relics changed: " + relicsLeft + " left");
             ItemStack copy = real.copy();
+            // a mock player isn't ticked by the server: tick it like a real one, so item and equipment ticks run
+            for (int t = 1; t < 20; t++) helper.runAfterDelay(t, p::doTick);
             helper.runAfterDelay(20, () -> {
                 try {
                     helper.assertTrue(ItemStack.matches(p.getMainHandItem(), copy), "the identified chestplate left the hand: " + p.getMainHandItem());
