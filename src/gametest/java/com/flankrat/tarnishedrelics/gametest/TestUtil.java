@@ -42,7 +42,27 @@ final class TestUtil {
      */
     static ServerPlayer player(GameTestHelper helper) {
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);   // sets the connection's channel (channelActive)
+        EmbeddedChannel channel = new EmbeddedChannel(connection);   // sets the connection's channel (channelActive)
+        // An EmbeddedChannel isn't thread-safe and runs every write on the calling thread. In a full modpack some mods
+        // send to a new player from their own threads (Lycanites loads familiars on one), which can corrupt the
+        // channel's outbound buffer so a later flush on the server thread never ends. Drop writes from other threads.
+        Thread serverThread = helper.getLevel().getServer().getRunningThread();
+        channel.pipeline().addFirst("test_thread_guard", new io.netty.channel.ChannelOutboundHandlerAdapter() {
+            @Override
+            public void write(io.netty.channel.ChannelHandlerContext ctx, Object msg, io.netty.channel.ChannelPromise promise) throws Exception {
+                if (Thread.currentThread() != serverThread) {
+                    io.netty.util.ReferenceCountUtil.release(msg);
+                    promise.setSuccess();
+                    return;
+                }
+                super.write(ctx, msg, promise);
+            }
+
+            @Override
+            public void flush(io.netty.channel.ChannelHandlerContext ctx) throws Exception {
+                if (Thread.currentThread() == serverThread) super.flush(ctx);
+            }
+        });
         ServerPlayer p = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(UUID.randomUUID(), "trtest"));
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, p);
         p.setGameMode(GameType.SURVIVAL);
