@@ -9,6 +9,7 @@ import com.flankrat.tarnishedrelics.data.TRData;
 import com.flankrat.tarnishedrelics.data.ValueSpec;
 import com.flankrat.tarnishedrelics.effect.SetBonuses;
 import com.flankrat.tarnishedrelics.name.NameFallback;
+import com.flankrat.tarnishedrelics.relic.EffectTotal;
 import com.flankrat.tarnishedrelics.relic.RelicTag;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -19,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.ItemStack;
@@ -33,8 +35,9 @@ import java.util.Locale;
 import javax.annotation.Nullable;
 
 /**
- * Tooltip of an identified relic: its rarity under the name, then one line per affix effect that isn't a plain
- * attribute (attributes already show in the item's normal stat lines). Any effect can set "tooltip" (a lang key) to
+ * Tooltip of an identified relic: its rarity under the name, then one line per effect that isn't a plain attribute
+ * (attributes already show in the item's normal stat lines). The same effect from several affixes is one line with the
+ * total ({@link EffectTotal}). Any effect can set "tooltip" (a lang key) to
  * use its own text, or "hidden": true to show nothing.
  */
 public final class RelicTooltips {
@@ -74,27 +77,33 @@ public final class RelicTooltips {
         // Shift: every rolled number also shows its range and how good the roll is ("+3.4 attack damage (2 to 5, 47%
         // roll)"), so a great roll can be told from a bad one. Without Shift, a hint when there is any.
         boolean shift = Screen.hasShiftDown();
-        boolean anyRange = false;
-        for (RelicTag.Rolled rolled : RelicTag.affixes(relic)) {
-            for (Effect e : rolled.affix().effects()) {
-                Component roll = rollNote(e, rarityId, rolled.roll());
-                if (roll != null) anyRange = true;
-                Component line = describe(e, e.value.get(rarityId, rolled.roll()));
-                // attributes are in vanilla's stat lines; with Shift they get a line here too, for their roll
-                if (line == null && shift && roll != null && e.type == Effect.Type.ATTRIBUTE) line = attributeLine(e, e.value.get(rarityId, rolled.roll()));
-                if (line == null) continue;
-                if (shift && roll != null) line = Component.empty().append(line).append(roll);
-                // an effect that works from another slot says so (attributes already show "When in ...")
-                if (e.slot != null && e.slot != RelicTag.slot(relic)) {
-                    line = Component.empty().append(line).append(" ").append(Component.translatable("tarnishedrelics.effect.in_slot",
-                            Component.translatable("tarnishedrelics.slot." + e.slot.getName())));
-                }
-                lines.add(Component.literal(" ").append(line).withStyle(ChatFormatting.BLUE));
-            }
-        }
+        List<EffectTotal> effects = EffectTotal.of(RelicTag.affixes(relic), rarityId, RelicTag.slot(relic));
+        boolean anyRange = effects.stream().anyMatch(EffectTotal::rolled);
+        lines.addAll(effectLines(effects, RelicTag.slot(relic), shift));
         setLines(relic, event.getItemStack(), lines);
         if (!shift && anyRange) lines.add(Component.translatable("tarnishedrelics.tooltip.hold_shift").withStyle(ChatFormatting.DARK_GRAY));
         event.getToolTip().addAll(Math.min(1, event.getToolTip().size()), lines);
+    }
+
+    /** The effects' lines. shift: with each one's range and roll. */
+    static List<Component> effectLines(List<EffectTotal> effects, @Nullable EquipmentSlot own, boolean shift) {
+        List<Component> lines = new ArrayList<>();
+        for (EffectTotal total : effects) {
+            Effect e = total.effect();
+            Component roll = shift ? rollNote(total) : null;
+            Component line = describe(e, total.value());
+            // attributes are in vanilla's stat lines; with Shift they get a line here too, for their roll
+            if (line == null && roll != null && e.type == Effect.Type.ATTRIBUTE) line = attributeLine(e, total.value());
+            if (line == null) continue;
+            if (roll != null) line = Component.empty().append(line).append(roll);
+            // an effect that works from another slot says so (attributes already show "When in ...")
+            if (e.slot != null && e.slot != own) {
+                line = Component.empty().append(line).append(" ").append(Component.translatable("tarnishedrelics.effect.in_slot",
+                        Component.translatable("tarnishedrelics.slot." + e.slot.getName())));
+            }
+            lines.add(Component.literal(" ").append(line).withStyle(ChatFormatting.BLUE));
+        }
+        return lines;
     }
 
     static Component describe(Effect e, double v) {
@@ -102,7 +111,7 @@ public final class RelicTooltips {
         // a lang key, or plain text (the fallback is formatted with the same %1$s/%2$s)
         if (e.json.has("tooltip")) {
             String t = e.json.get("tooltip").getAsString();
-            return Component.translatableWithFallback(t, t, percent(v), number(v));
+            return Component.translatableWithFallback(t, t, e.type == Effect.Type.DURABILITY ? wearPercent(v) : percent(v), number(v));
         }
         String key = "tarnishedrelics.effect." + e.type.key();
         MutableComponent line = switch (e.type) {
@@ -116,8 +125,10 @@ public final class RelicTooltips {
             case PASSIVE_EFFECT -> Component.translatable(key, effectName(e));
             case ON_HIT_FIRE -> Component.translatable(key, chance(e), number(v));
             case LOOTING -> Component.translatable(key, signed(Math.round(v)));
+            // 100% or more: no wear ever gets through (RelicEffects.adjustWear)
+            case DURABILITY -> v >= 1 ? Component.translatable(key + ".unbreakable") : Component.translatable(key, wearPercent(v));
             case FUNCTION -> null;    // only shown when it has its own "tooltip"
-            default -> Component.translatable(key, percent(v));   // lifesteal, thorns, crits, break speed, durability, xp
+            default -> Component.translatable(key, percent(v));   // lifesteal, thorns, crits, break speed, xp
         };
         // "(sometimes)": it doesn't always work. A chance counts too, unless the line already says it ("35% chance on hit")
         boolean sometimes = e.conditions.hasOtherConditions() || (e.conditions.chance() < 1 && !showsChance(e.type));
@@ -182,13 +193,16 @@ public final class RelicTooltips {
      */
     @Nullable
     static Component rollNote(Effect e, @Nullable ResourceLocation rarity, double roll) {
-        if (!e.type.number) return null;
-        ValueSpec.Range r = e.value.rangeFor(rarity);
-        if (r.min() == r.max()) return null;
-        double worst = e.type.worst(r.min(), r.max()), best = e.type.best(r.min(), r.max());
-        double good = (e.value.get(rarity, roll) - worst) / (best - worst);   // 0 at the worst end, 1 at the best
-        return Component.translatable("tarnishedrelics.tooltip.roll", format(e, worst), format(e, best),
-                Math.round(good * 100) + "%").withStyle(ChatFormatting.DARK_GRAY);
+        return rollNote(EffectTotal.single(e, rarity, roll));
+    }
+
+    /** The same for a merged effect: the range its affixes could give together, and how good their rolls are together. */
+    @Nullable
+    static Component rollNote(EffectTotal total) {
+        if (!total.rolled()) return null;
+        Effect e = total.effect();
+        return Component.translatable("tarnishedrelics.tooltip.roll", format(e, total.worst()), format(e, total.best()),
+                Math.round(total.quality() * 100) + "%").withStyle(ChatFormatting.DARK_GRAY);
     }
 
     // a value as its line shows it: a percent, except on-hit fire (seconds), looting (levels) and added attributes
@@ -196,6 +210,7 @@ public final class RelicTooltips {
         return switch (e.type) {
             case ON_HIT_FIRE -> number(v);
             case LOOTING -> signed(Math.round(v));
+            case DURABILITY -> wearPercent(v);
             case ATTRIBUTE -> e.operation == AttributeModifier.Operation.ADDITION ? (v >= 0 ? "+" : "") + number(v) : percent(v);
             default -> percent(v);
         };
@@ -206,6 +221,14 @@ public final class RelicTooltips {
         Attribute attribute = ForgeRegistries.ATTRIBUTES.getValue(e.attribute);
         Component name = attribute != null ? Component.translatable(attribute.getDescriptionId()) : Component.literal(String.valueOf(e.attribute));
         return Component.literal(format(e, v) + " ").append(name);
+    }
+
+    /**
+     * A chance to resist wear: never past 100% (more does nothing), and 100% only when the item really can't wear:
+     * 99.7% would round up to it, so it says 99%.
+     */
+    static String wearPercent(double v) {
+        return v >= 1 ? "+100%" : percent(Math.max(-1, Math.min(0.99, v)));
     }
 
     private static String percent(double v) {

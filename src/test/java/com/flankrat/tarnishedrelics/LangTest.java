@@ -77,7 +77,7 @@ class LangTest {
             if (t == Effect.Type.ATTRIBUTE || t == Effect.Type.FUNCTION) continue;   // shown by vanilla / only with their own tooltip
             need(missing, lang, "tarnishedrelics.effect." + t.key(), "effect type");
         }
-        for (String k : List.of("damage_vs.all", "damage_taken.all", "on_hit_effect.self", "on_hurt_effect.self", "conditional", "in_slot")) {
+        for (String k : List.of("damage_vs.all", "damage_taken.all", "on_hit_effect.self", "on_hurt_effect.self", "durability.unbreakable", "conditional", "in_slot")) {
             need(missing, lang, "tarnishedrelics.effect." + k, "effect line");
         }
         for (EquipmentSlot s : EquipmentSlot.values()) need(missing, lang, "tarnishedrelics.slot." + s.getName(), "slot");
